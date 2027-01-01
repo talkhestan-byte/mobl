@@ -1,7 +1,7 @@
 [Setup]
 AppId={{7A6D8C18-1E24-4E58-9B1A-6C3F2B8A1101}
 AppName=Saya Mobl
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=Saya Mobl
 DefaultDirName={autopf}\Saya Mobl
 DefaultGroupName=Saya Mobl
@@ -14,11 +14,7 @@ PrivilegesRequired=admin
 UninstallDisplayIcon={app}\SayaMobl.exe
 
 [Files]
-Source: "package\SayaMobl.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "package\index.html"; DestDir: "{app}"; Flags: ignoreversion
-Source: "package\styles.css"; DestDir: "{app}"; Flags: ignoreversion
-Source: "package\app.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "package\dashbord.png"; DestDir: "{app}"; Flags: ignoreversion
+Source: "package\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\سایا مبل"; Filename: "{app}\SayaMobl.exe"; WorkingDir: "{app}"
