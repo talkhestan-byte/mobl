@@ -3,10 +3,12 @@
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
 from http.cookies import SimpleCookie
-import json, sqlite3, os, threading, secrets, hashlib, hmac, time, webbrowser, base64, tempfile, shutil
+import json, sqlite3, os, threading, secrets, hashlib, hmac, time, webbrowser, base64, tempfile, shutil, sys
 
-ROOT=os.path.dirname(os.path.abspath(__file__))
-DB=os.path.join(ROOT,"saya_mobl.sqlite3")
+ROOT=os.path.dirname(sys.executable) if getattr(sys,"frozen",False) else os.path.dirname(os.path.abspath(__file__))
+DATA_ROOT=os.path.join(os.environ.get("LOCALAPPDATA",ROOT),"SayaMobl")
+os.makedirs(DATA_ROOT,exist_ok=True)
+DB=os.path.join(DATA_ROOT,"saya_mobl.sqlite3")
 LOCK=threading.RLock()
 SESSIONS={}
 ATTEMPTS={}
@@ -217,6 +219,7 @@ class Handler(SimpleHTTPRequestHandler):
   except Exception as e: return self.send_json(400,{"error":str(e)})
  def log_message(self,fmt,*args): print("%s - %s"%(self.address_string(),fmt%args))
 if __name__=="__main__":
+ os.chdir(ROOT)
  with connect(): pass
  salt=secrets.token_hex(16)
  with LOCK,connect() as c:
