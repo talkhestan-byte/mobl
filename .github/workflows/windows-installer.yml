@@ -20,19 +20,27 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install packager
-        run: python -m pip install pyinstaller
-      - name: Build standalone server
-        run: pyinstaller --onefile --name SayaMobl server.py
+        run: python -m pip install --upgrade pyinstaller
+      - name: Build standalone server (onedir)
+        run: pyinstaller --clean --noconfirm --onedir --console --name SayaMobl server.py
       - name: Assemble installer payload
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
-          Copy-Item dist/SayaMobl.exe package/
+          Copy-Item -Path 'dist/SayaMobl/*' -Destination package/ -Recurse -Force
           Copy-Item index.html,styles.css,app.js,dashbord.png package/
+          if (!(Test-Path 'package/SayaMobl.exe')) { throw 'SayaMobl.exe was not produced' }
+          if (!(Test-Path 'package/_internal')) { throw 'PyInstaller runtime folder is missing' }
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Create Windows installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      - name: Verify installer
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'Output/SayaMobl-Setup.exe')) { throw 'Installer was not created' }
+          $f = Get-Item 'Output/SayaMobl-Setup.exe'
+          if ($f.Length -lt 5000000) { throw 'Installer is unexpectedly small' }
       - uses: actions/upload-artifact@v4
         with:
           name: Saya-Mobl-Windows-Installer
