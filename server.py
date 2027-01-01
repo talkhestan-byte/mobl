@@ -67,7 +67,21 @@ class Handler(SimpleHTTPRequestHandler):
   if path=="/api/auth/status": return self.send_json(200,{"setup_required":user_count()==0,"authenticated":bool(self.session())})
   if path=="/api/auth/me":
    s=self.session()
-   return self.send_json(200,{"authenticated":bool(s),"user":({"username":s["username"],"role":s["role"]} if s else None),"setup_required":user_count()==0})
+   return self.send_json(200,{"authenticated":bool(s),"user":({"username":s["username"]} if s else None),"setup_required":False})
+  if path=="/api/backup":
+   if not self.require_auth(): return
+   with LOCK:
+    src=sqlite3.connect(DB)
+    dst=sqlite3.connect(":memory:")
+    src.backup(dst)
+    dst.commit()
+    data=dst.serialize()
+    dst.close(); src.close()
+   self.send_response(200)
+   self.send_header("Content-Type","application/vnd.sqlite3")
+   self.send_header("Content-Disposition",'attachment; filename="saya_mobl_backup.sqlite3"')
+   self.send_header("Content-Length",str(len(data)))
+   self.end_headers(); self.wfile.write(data); return
   if path=="/api/data":
    if not self.require_auth(): return
    with LOCK,connect() as c: result={t:[dict(r) for r in c.execute("SELECT * FROM "+t+" ORDER BY id DESC")] for t in TABLES}
@@ -94,7 +108,7 @@ class Handler(SimpleHTTPRequestHandler):
    if not row or not hmac.compare_digest(pw_hash(password,row["salt"]),row["password_hash"]):
     attempts.append(now); ATTEMPTS[ip]=attempts
     return self.send_json(401,{"error":"نام کاربری یا رمز عبور اشتباه است"})
-   ATTEMPTS.pop(ip,None); return self.login_user(username,row["role"])
+   ATTEMPTS.pop(ip,None); return self.login_user(username)
   if path=="/api/auth/logout":
    s=self.session()
    if s:
