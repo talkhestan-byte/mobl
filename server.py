@@ -3,7 +3,7 @@
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
 from http.cookies import SimpleCookie
-import json, sqlite3, os, threading, secrets, hashlib, hmac, time, webbrowser
+import json, sqlite3, os, threading, secrets, hashlib, hmac, time, webbrowser, base64, tempfile, shutil
 
 ROOT=os.path.dirname(os.path.abspath(__file__))
 DB=os.path.join(ROOT,"saya_mobl.sqlite3")
@@ -46,7 +46,7 @@ class Handler(SimpleHTTPRequestHandler):
   self.end_headers(); self.wfile.write(raw)
  def body(self):
   n=int(self.headers.get("Content-Length","0"))
-  if n>1_000_000: raise ValueError("درخواست بیش از حد بزرگ است")
+  if n>100_000_000: raise ValueError("فایل ارسالی بیش از حد بزرگ است")
   return json.loads(self.rfile.read(n) or b"{}")
  def session(self):
   jar=SimpleCookie()
@@ -74,11 +74,13 @@ class Handler(SimpleHTTPRequestHandler):
    if not self.require_auth(): return
    with LOCK:
     src=sqlite3.connect(DB)
-    dst=sqlite3.connect(":memory:")
+    tmp=tempfile.NamedTemporaryFile(delete=False,suffix=".sqlite3")
+    tmp.close()
+    dst=sqlite3.connect(tmp.name)
     src.backup(dst)
-    dst.commit()
-    data=dst.serialize()
     dst.close(); src.close()
+    with open(tmp.name,"rb") as backup_file: data=backup_file.read()
+    os.unlink(tmp.name)
    self.send_response(200)
    self.send_header("Content-Type","application/vnd.sqlite3")
    self.send_header("Content-Disposition",'attachment; filename="saya_mobl_backup.sqlite3"')
@@ -93,6 +95,25 @@ class Handler(SimpleHTTPRequestHandler):
   path=urlparse(self.path).path
   try: obj=self.body()
   except Exception as e: return self.send_json(400,{"error":str(e)})
+  if path=="/api/restore":
+   if not self.require_auth(): return
+   try:
+    raw=base64.b64decode(obj.get("backup",""),validate=True)
+    if not raw or len(raw)>80_000_000: raise ValueError("فایل پشتیبان معتبر یا در محدوده اندازه نیست")
+    fd,tmp=tempfile.mkstemp(suffix=".sqlite3"); os.close(fd)
+    with open(tmp,"wb") as target: target.write(raw)
+    check=sqlite3.connect(tmp)
+    valid=check.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+    has_tables=check.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='customers'").fetchone()
+    check.close()
+    if not valid or not has_tables: raise ValueError("ساختار فایل پشتیبان سایا مبل معتبر نیست")
+    with LOCK:
+     os.replace(tmp,DB)
+    return self.send_json(200,{"ok":True,"message":"بازیابی انجام شد؛ صفحه را دوباره بارگذاری کنید"})
+   except Exception as e:
+    try: os.unlink(tmp)
+    except Exception: pass
+    return self.send_json(400,{"error":str(e)})
   if path=="/api/auth/setup":
    if user_count()!=0: return self.send_json(409,{"error":"حساب مدیر قبلاً ساخته شده است"})
    username=str(obj.get("username","")).strip()
