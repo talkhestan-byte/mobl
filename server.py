@@ -14,7 +14,7 @@ SESSION_TTL=8*60*60
 TABLES={
  "customers":{"name":"TEXT NOT NULL","phone":"TEXT","address":"TEXT","notes":"TEXT","balance":"REAL NOT NULL DEFAULT 0"},
  "inventory":{"name":"TEXT NOT NULL","category":"TEXT","qty":"REAL NOT NULL DEFAULT 0","unit":"TEXT","min_qty":"REAL NOT NULL DEFAULT 0","unit_price":"REAL NOT NULL DEFAULT 0"},
- "production":{"title":"TEXT NOT NULL","customer":"TEXT","qty":"REAL NOT NULL DEFAULT 1","stage":"TEXT","due":"TEXT","notes":"TEXT"},
+ "production":{"title":"TEXT NOT NULL","customer":"TEXT","qty":"REAL NOT NULL DEFAULT 1","stage":"TEXT","due":"TEXT","notes":"TEXT","materials":"TEXT"},
  "sales":{"customer":"TEXT","title":"TEXT","amount":"REAL NOT NULL DEFAULT 0","date":"TEXT"},
  "transactions":{"customer":"TEXT","kind":"TEXT","amount":"REAL NOT NULL DEFAULT 0","date":"TEXT","description":"TEXT"},
  "expenses":{"title":"TEXT","category":"TEXT","amount":"REAL NOT NULL DEFAULT 0","date":"TEXT","description":"TEXT"}
@@ -24,6 +24,8 @@ def connect():
  c.execute("PRAGMA foreign_keys=ON")
  for t,cols in TABLES.items():
   c.execute("CREATE TABLE IF NOT EXISTS %s (id INTEGER PRIMARY KEY AUTOINCREMENT, %s)"%(t,", ".join('"%s" %s'%(k,v) for k,v in cols.items())))
+ try: c.execute("ALTER TABLE production ADD COLUMN materials TEXT")
+ except sqlite3.OperationalError: pass
  c.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'admin', created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
  c.commit(); return c
 def pw_hash(password,salt):
@@ -121,16 +123,43 @@ class Handler(SimpleHTTPRequestHandler):
   try:
    values={k:obj[k] for k in TABLES[table] if k in obj}
    if not values: return self.send_json(400,{"error":"اطلاعاتی برای ثبت ارسال نشده است"})
-   cols=list(values)
    with LOCK,connect() as c:
+    c.execute("BEGIN IMMEDIATE")
+    if table=="production" and values.get("materials"):
+     for line in str(values["materials"]).splitlines():
+      if not line.strip(): continue
+      parts=line.replace(",",":").split(":")
+      if len(parts)!=2: raise ValueError("مصرف مواد را به شکل شناسه کالا: مقدار در هر خط وارد کنید")
+      iid=int(parts[0].strip()); qty=float(parts[1].strip())
+      if qty<=0: raise ValueError("مقدار مصرف باید بیشتر از صفر باشد")
+      stock=c.execute("SELECT qty,name FROM inventory WHERE id=?",(iid,)).fetchone()
+      if not stock: raise ValueError("کالای انبار با شناسه "+str(iid)+" پیدا نشد")
+      if float(stock["qty"])<qty: raise ValueError("موجودی "+stock["name"]+" کافی نیست")
+      c.execute("UPDATE inventory SET qty=qty-? WHERE id=?",(qty,iid))
+    cols=list(values)
     cur=c.execute("INSERT INTO "+table+" ("+",".join('"'+k+'"' for k in cols)+") VALUES ("+",".join("?" for _ in cols)+")",[values[k] for k in cols])
     row=dict(c.execute("SELECT * FROM "+table+" WHERE id=?",(cur.lastrowid,)).fetchone())
+    c.commit()
    return self.send_json(201,row)
   except Exception as e: return self.send_json(400,{"error":str(e)})
  def login_user(self,username,role="admin"):
   token=secrets.token_urlsafe(32); SESSIONS[token]={"username":username,"role":role,"expires":time.time()+SESSION_TTL}
   return self.send_json(200,{"authenticated":True,"user":{"username":username,"role":role}},
    {"Set-Cookie":"saya_session="+token+"; HttpOnly; SameSite=Strict; Path=/; Max-Age="+str(SESSION_TTL)})
+ def do_PUT(self):
+  if not self.require_auth(): return
+  parts=urlparse(self.path).path.strip("/").split("/")
+  if len(parts)!=3 or parts[0]!="api" or parts[1] not in TABLES: return self.send_json(404,{"error":"مسیر پیدا نشد"})
+  try:
+   ident=int(parts[2]); obj=self.body(); table=parts[1]
+   values={k:obj[k] for k in TABLES[table] if k in obj}
+   if not values: return self.send_json(400,{"error":"اطلاعاتی برای ویرایش ارسال نشده است"})
+   with LOCK,connect() as c:
+    c.execute("UPDATE "+table+" SET "+",".join('"'+k+'"=?' for k in values)+" WHERE id=?",list(values.values())+[ident])
+    row=c.execute("SELECT * FROM "+table+" WHERE id=?",(ident,)).fetchone()
+    if not row: return self.send_json(404,{"error":"رکورد پیدا نشد"})
+   return self.send_json(200,dict(row))
+  except Exception as e: return self.send_json(400,{"error":str(e)})
  def do_DELETE(self):
   if not self.require_auth(): return
   parts=urlparse(self.path).path.strip("/").split("/")
