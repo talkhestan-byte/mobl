@@ -55,8 +55,26 @@
   modal.querySelectorAll('[data-invoice]').forEach(b=>b.addEventListener('click',()=>{const x=(db.sales||[]).find(y=>String(y.id)===b.dataset.invoice);if(!x)return;const w=window.open('','_blank');if(!w){alert('اجازه بازشدن پنجره چاپ را بدهید');return}w.document.write('<html lang="fa" dir="rtl"><meta charset="utf-8"><title>فاکتور فروش</title><style>body{font:16px Tahoma;padding:40px}h1{text-align:center}table{width:100%;border-collapse:collapse;margin-top:30px}td,th{border:1px solid #555;padding:12px;text-align:right}</style><h1>سایا مبل - فاکتور فروش</h1><p>شماره فاکتور: '+esc(x.id)+'</p><p>تاریخ: '+esc(x.date||'')+'</p><p>مشتری: '+esc(x.customer||'')+'</p><table><tr><th>شرح</th><th>مبلغ (تومان)</th></tr><tr><td>'+esc(x.title||'')+'</td><td>'+money(x.amount)+'</td></tr></table><h3>جمع کل: '+money(x.amount)+'</h3><p>امضا و مهر</p><script>window.onload=()=>window.print()<\/script></html>');w.document.close()}));
   modal.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('این ردیف حذف شود؟'))return;try{await api(kind+'/'+b.dataset.delete,{method:'DELETE'});await load();await openSection(key)}catch(err){error(err)}}));
  }
- const areas=[['settings',2.2,13.8,11.4,21.8],['reports',13.9,13.8,11.5,21.8],['accounting',25.6,13.8,11.4,21.8],['customers',37.3,13.8,11.5,21.8],['sales',49,13.8,11.5,21.8],['inventory',60.7,13.8,11.5,21.8],['production',72.4,13.8,11.5,21.8],['dashboard',87.5,20,11.8,7],['sales',87.5,27.2,11.8,7],['inventory',87.5,34.5,11.8,7],['production',87.5,41.8,11.8,7],['customers',87.5,49,11.8,7],['accounting',87.5,56.3,11.8,7],['reports',87.5,63.5,11.8,7],['support',87.5,70.8,11.8,7],['settings',87.5,85,11.8,7]];
- areas.forEach(([k,x,y,w,h])=>{const b=document.createElement('button');b.className='hotspot';b.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%';b.setAttribute('aria-label',sections[k]?.[0]||'داشبورد');b.title=sections[k]?.[0]||'داشبورد';b.addEventListener('click',()=>k==='dashboard'?load().catch(error):openSection(k));board.appendChild(b)});
+ const areas=[
+  // کارت‌های اصلی بالای داشبورد؛ مختصات بر اساس تصویر 1536×1024
+  ['settings',2.1,14.0,11.9,21.3],
+  ['reports',14.3,14.0,12.2,21.3],
+  ['accounting',26.6,14.0,12.3,21.3],
+  ['customers',38.9,14.0,12.4,21.3],
+  ['sales',51.4,14.0,12.3,21.3],
+  ['inventory',63.8,14.0,12.2,21.3],
+  ['production',76.1,14.0,11.7,21.3],
+  // منوی عمودی سمت راست
+  ['dashboard',87.7,20.1,11.8,7.2],
+  ['sales',87.7,27.5,11.8,6.9],
+  ['inventory',87.7,34.6,11.8,6.9],
+  ['production',87.7,41.7,11.8,6.9],
+  ['customers',87.7,48.8,11.8,6.9],
+  ['accounting',87.7,55.9,11.8,6.9],
+  ['reports',87.7,63.0,11.8,6.9],
+  ['support',87.7,70.1,11.8,6.9],
+  ['support',87.7,84.3,11.8,6.9]
+ ]; areas.forEach(([k,x,y,w,h])=>{const b=document.createElement('button');b.className='hotspot';b.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%';b.setAttribute('aria-label',sections[k]?.[0]||'داشبورد');b.title=sections[k]?.[0]||'داشبورد';b.addEventListener('click',()=>k==='dashboard'?load().catch(error):openSection(k));board.appendChild(b)});
  $('#closeWorkspace').addEventListener('click',()=>modal.hidden=true);modal.addEventListener('click',e=>{if(e.target===modal)modal.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.hidden=true});
  authStart().catch(error);
 })();
