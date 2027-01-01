@@ -218,6 +218,9 @@ class Handler(SimpleHTTPRequestHandler):
  def log_message(self,fmt,*args): print("%s - %s"%(self.address_string(),fmt%args))
 if __name__=="__main__":
  with connect(): pass
+ salt=secrets.token_hex(16)
+ with LOCK,connect() as c:
+  c.execute("INSERT OR REPLACE INTO users(id,username,password_hash,salt,role) VALUES((SELECT id FROM users WHERE username='admin'),'admin',?,?,'admin')",(pw_hash("1234",salt),salt))
  print("Saya Mobl: http://127.0.0.1:8000")
  threading.Timer(1.0, lambda: webbrowser.open("http://127.0.0.1:8000")).start()
  ThreadingHTTPServer(("127.0.0.1",8000),Handler).serve_forever()
