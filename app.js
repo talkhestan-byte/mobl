@@ -4,7 +4,7 @@
  let db=Object.fromEntries(tables.map(k=>[k,[]]));
  const money=n=>Number(n||0).toLocaleString('fa-IR')+' تومان',number=n=>Number(n||0).toLocaleString('fa-IR'),today=()=>new Date().toISOString().slice(0,10);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const sections={customers:['مشتریان','پرونده مشتریان و مانده حساب','customers'],inventory:['انبار','مدیریت پارچه، اسفنج، چوب، MDF و یراق‌آلات','inventory'],production:['تولید','پیگیری سفارش‌ها و مراحل ساخت','production'],sales:['فروش و فاکتور','ثبت فروش و فاکتور مشتریان','sales'],accounting:['دریافت و پرداخت','گردش دریافت‌ها و پرداخت‌های مشتریان','transactions'],reports:['گزارش‌ها','گزارش خلاصه فروش، انبار و تولید','reports'],settings:['تنظیمات','تنظیمات پایه برنامه','settings'],support:['پشتیبانی','راهنمای استفاده از برنامه','support'],users:['مدیریت کاربران','مدیریت کاربران و سطح دسترسی','users']};
+ const sections={customers:['مشتریان','پرونده مشتریان و مانده حساب','customers'],inventory:['انبار','مدیریت پارچه، اسفنج، چوب، MDF و یراق‌آلات','inventory'],production:['تولید','پیگیری سفارش‌ها و مراحل ساخت','production'],sales:['فروش و فاکتور','ثبت فروش و فاکتور مشتریان','sales'],accounting:['دریافت و پرداخت','گردش دریافت‌ها و پرداخت‌های مشتریان','transactions'],reports:['گزارش‌ها','گزارش خلاصه فروش، انبار و تولید','reports'],settings:['پشتیبان‌گیری','ذخیره نسخه پشتیبان اطلاعات','settings'],support:['راهنمای برنامه','راهنمای استفاده از برنامه','support']};
  const fields={
  customers:[['name','نام مشتری','text'],['phone','شماره تماس','tel'],['address','نشانی','text'],['balance','مانده حساب اولیه (تومان)','number'],['notes','توضیحات','text']],
  inventory:[['name','نام کالا','text'],['category','گروه کالا','text'],['qty','موجودی','number'],['unit','واحد','text'],['min_qty','حد هشدار','number'],['unit_price','قیمت واحد','number']],
@@ -24,13 +24,13 @@
   const status=await api('auth/me');
   if(status.authenticated){auth.hidden=true;await load();return}
   board.inert=true;auth.hidden=false;
-  const setup=status.setup_required;
-  $('#authTitle').textContent=setup?'ساخت حساب مدیر':'ورود به سایا مبل';
-  $('#authHint').textContent=setup?'برای شروع، نام کاربری و رمز عبور قوی مدیر را تعیین کنید. رمز باید حداقل ۱۲ نویسه باشد.':'برای دسترسی به اطلاعات کارگاه وارد شوید.';
-  $('#authSubmit').textContent=setup?'ایجاد حساب مدیر':'ورود';
+  const setup=false;
+  $('#authTitle').textContent='ورود به سایا مبل';
+  $('#authHint').textContent='نام کاربری: admin | رمز پیش‌فرض: 1234';
+  $('#authSubmit').textContent='ورود';
   $('#authForm').onsubmit=async e=>{
    e.preventDefault();const f=new FormData(e.currentTarget);
-   try{await api(setup?'auth/setup':'auth/login',{method:'POST',body:JSON.stringify({username:f.get('username'),password:f.get('password')})});auth.hidden=true;board.inert=false;await load()}
+   try{await api('auth/login',{method:'POST',body:JSON.stringify({username:f.get('username'),password:f.get('password')})});auth.hidden=true;board.inert=false;await load()}
    catch(err){$('#authError').textContent=err.message}
   };
  }
@@ -43,13 +43,15 @@
   }else if(kind==='reports'){
    const total=db.sales.reduce((a,x)=>a+Number(x.amount||0),0),received=db.transactions.filter(x=>x.kind==='دریافت').reduce((a,x)=>a+Number(x.amount||0),0),paid=db.transactions.filter(x=>x.kind==='پرداخت').reduce((a,x)=>a+Number(x.amount||0),0);
    body='<div class="report-grid">'+[['جمع فروش',money(total)],['دریافت‌ها',money(received)],['پرداخت‌ها',money(paid)],['مشتریان',number(db.customers.length)],['اقلام انبار',number(db.inventory.length)],['سفارش‌های تولید',number(db.production.length)]].map(x=>'<article><b>'+x[0]+'</b><strong>'+x[1]+'</strong></article>').join('')+'</div>';
-  }else body='<p class="muted">این بخش در مرحله بعد تکمیل می‌شود. حساب مدیر فعلی به‌صورت امن روی سرور ذخیره می‌شود.</p>';
+  }else if(kind==='settings'){
+   body='<p class="muted">برای نگهداری امن اطلاعات کارگاه، نسخه پشتیبان را به‌صورت دوره‌ای روی یک حافظه دیگر ذخیره کنید.</p><a class="primary" href="/api/backup" style="display:inline-block;text-decoration:none" download>دریافت فایل پشتیبان اطلاعات</a>';
+  }else body='<p class="muted">راهنمای استفاده: ابتدا مشتری را ثبت کنید؛ سپس سفارش تولید را در بخش تولید وارد کنید. اطلاعات فروش، دریافت‌ها و پرداخت‌ها را در بخش‌های مربوط ثبت کنید. برای جلوگیری از ازدست‌رفتن اطلاعات، مرتباً از بخش پشتیبان‌گیری نسخه پشتیبان بگیرید.</p>';
   $('#workspaceTitle').textContent=title;$('#workspaceDesc').textContent=desc;$('#workspaceBody').innerHTML=body;modal.hidden=false;
   const form=$('.entry-form');
   if(form)form.addEventListener('submit',async e=>{e.preventDefault();const obj=Object.fromEntries(new FormData(form));for(const k of ['qty','amount','balance','min_qty','unit_price'])if(k in obj)obj[k]=Number(obj[k]||0);try{await api(kind,{method:'POST',body:JSON.stringify(obj)});await load();await openSection(key)}catch(err){error(err)}});
   modal.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('این ردیف حذف شود؟'))return;try{await api(kind+'/'+b.dataset.delete,{method:'DELETE'});await load();await openSection(key)}catch(err){error(err)}}));
  }
- const areas=[['settings',2.2,13.8,11.4,21.8],['reports',13.9,13.8,11.5,21.8],['accounting',25.6,13.8,11.4,21.8],['customers',37.3,13.8,11.5,21.8],['sales',49,13.8,11.5,21.8],['inventory',60.7,13.8,11.5,21.8],['production',72.4,13.8,11.5,21.8],['dashboard',87.5,20,11.8,7],['sales',87.5,27.2,11.8,7],['inventory',87.5,34.5,11.8,7],['production',87.5,41.8,11.8,7],['customers',87.5,49,11.8,7],['accounting',87.5,56.3,11.8,7],['reports',87.5,63.5,11.8,7],['support',87.5,70.8,11.8,7],['users',87.5,78,11.8,7],['settings',87.5,85,11.8,7]];
+ const areas=[['settings',2.2,13.8,11.4,21.8],['reports',13.9,13.8,11.5,21.8],['accounting',25.6,13.8,11.4,21.8],['customers',37.3,13.8,11.5,21.8],['sales',49,13.8,11.5,21.8],['inventory',60.7,13.8,11.5,21.8],['production',72.4,13.8,11.5,21.8],['dashboard',87.5,20,11.8,7],['sales',87.5,27.2,11.8,7],['inventory',87.5,34.5,11.8,7],['production',87.5,41.8,11.8,7],['customers',87.5,49,11.8,7],['accounting',87.5,56.3,11.8,7],['reports',87.5,63.5,11.8,7],['support',87.5,70.8,11.8,7],['settings',87.5,85,11.8,7]];
  areas.forEach(([k,x,y,w,h])=>{const b=document.createElement('button');b.className='hotspot';b.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%';b.setAttribute('aria-label',sections[k]?.[0]||'داشبورد');b.title=sections[k]?.[0]||'داشبورد';b.addEventListener('click',()=>k==='dashboard'?load().catch(error):openSection(k));board.appendChild(b)});
  $('#closeWorkspace').addEventListener('click',()=>modal.hidden=true);modal.addEventListener('click',e=>{if(e.target===modal)modal.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.hidden=true});
  authStart().catch(error);
