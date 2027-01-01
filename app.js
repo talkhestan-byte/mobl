@@ -17,10 +17,8 @@
  function error(e){alert(e.message||'خطای نامشخص')}
  async function load(){db=await api('data');refresh()}
  function refresh(){
-  const sales=db.sales||[],inv=db.inventory||[],prod=db.production||[];
-  const month=sales.filter(x=>(x.date||'').slice(0,7)===today().slice(0,7)).reduce((a,x)=>a+Number(x.amount||0),0);
-  $('#kpi-sales').textContent=money(month);$('#kpi-orders').textContent=number(sales.length);$('#kpi-products').textContent=number(prod.length);
-  $('#kpi-materials').textContent=number(inv.reduce((a,x)=>a+Number(x.qty||0),0));$('#activityCount').textContent=number(sales.length+prod.length);
+  const sales=db.sales||[],prod=db.production||[];
+  $('#activityCount').textContent=number(sales.length+prod.length);
  }
  async function authStart(){
   const status=await api('auth/me');
