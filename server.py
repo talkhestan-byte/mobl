@@ -32,7 +32,7 @@ def connect():
  c.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'admin', created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
  c.commit(); return c
 def pw_hash(password,salt):
- return hashlib.pbkdf2_hmac("sha256",password.encode(),salt,310000).hex()
+ return hashlib.pbkdf2_hmac("sha256",password.encode("utf-8"),salt.encode("utf-8"),310000).hex()
 def user_count():
  with connect() as c: return c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 class Handler(SimpleHTTPRequestHandler):
