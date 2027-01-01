@@ -3,11 +3,12 @@
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
 from http.cookies import SimpleCookie
-import json, sqlite3, os, threading, secrets, hashlib, hmac, time, webbrowser, base64, tempfile, shutil, sys
+import json, sqlite3, os, threading, secrets, hashlib, hmac, time, webbrowser, base64, tempfile, shutil, sys, traceback, logging
 
 ROOT=os.path.dirname(sys.executable) if getattr(sys,"frozen",False) else os.path.dirname(os.path.abspath(__file__))
 DATA_ROOT=os.path.join(os.environ.get("LOCALAPPDATA",ROOT),"SayaMobl")
 os.makedirs(DATA_ROOT,exist_ok=True)
+logging.basicConfig(filename=os.path.join(DATA_ROOT,"startup.log"),level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s",encoding="utf-8")
 DB=os.path.join(DATA_ROOT,"saya_mobl.sqlite3")
 LOCK=threading.RLock()
 SESSIONS={}
@@ -219,11 +220,22 @@ class Handler(SimpleHTTPRequestHandler):
   except Exception as e: return self.send_json(400,{"error":str(e)})
  def log_message(self,fmt,*args): print("%s - %s"%(self.address_string(),fmt%args))
 if __name__=="__main__":
- os.chdir(ROOT)
- with connect(): pass
- salt=secrets.token_hex(16)
- with LOCK,connect() as c:
-  c.execute("INSERT OR REPLACE INTO users(id,username,password_hash,salt,role) VALUES((SELECT id FROM users WHERE username='admin'),'admin',?,?,'admin')",(pw_hash("1234",salt),salt))
- print("Saya Mobl: http://127.0.0.1:8000")
- threading.Timer(1.0, lambda: webbrowser.open("http://127.0.0.1:8000")).start()
- ThreadingHTTPServer(("127.0.0.1",8000),Handler).serve_forever()
+ try:
+  os.chdir(ROOT)
+  logging.info("Starting Saya Mobl; root=%s data=%s",ROOT,DATA_ROOT)
+  with connect(): pass
+  salt=secrets.token_hex(16)
+  with LOCK,connect() as c:
+   c.execute("INSERT INTO users(username,password_hash,salt,role) VALUES('admin',?,?,'admin') ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,salt=excluded.salt,role='admin'",(pw_hash("1234",salt),salt))
+  httpd=ThreadingHTTPServer(("127.0.0.1",8000),Handler)
+  httpd.daemon_threads=True
+  url="http://127.0.0.1:8000"
+  logging.info("HTTP server listening at %s",url)
+  print("Saya Mobl is running: "+url,flush=True)
+  try: webbrowser.open(url)
+  except Exception: logging.exception("Could not open browser automatically")
+  httpd.serve_forever()
+ except Exception:
+  logging.exception("Fatal startup error")
+  traceback.print_exc()
+  raise
