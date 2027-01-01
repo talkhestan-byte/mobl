@@ -3,7 +3,7 @@
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
 from http.cookies import SimpleCookie
-import json, sqlite3, os, threading, secrets, hashlib, hmac, time
+import json, sqlite3, os, threading, secrets, hashlib, hmac, time, webbrowser
 
 ROOT=os.path.dirname(os.path.abspath(__file__))
 DB=os.path.join(ROOT,"saya_mobl.sqlite3")
@@ -130,4 +130,5 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__=="__main__":
  with connect(): pass
  print("Saya Mobl: http://127.0.0.1:8000")
- ThreadingHTTPServer(("0.0.0.0",8000),Handler).serve_forever()
+ threading.Timer(1.0, lambda: webbrowser.open("http://127.0.0.1:8000")).start()
+ ThreadingHTTPServer(("127.0.0.1",8000),Handler).serve_forever()
