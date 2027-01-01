@@ -31,6 +31,28 @@ jobs:
           Copy-Item index.html,styles.css,app.js,dashbord.png package/
           if (!(Test-Path 'package/SayaMobl.exe')) { throw 'SayaMobl.exe was not produced' }
           if (!(Test-Path 'package/_internal')) { throw 'PyInstaller runtime folder is missing' }
+      - name: Smoke test packaged application
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path 'package/SayaMobl.exe') -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              try {
+                $health = Invoke-RestMethod 'http://127.0.0.1:8000/api/health' -TimeoutSec 2
+                if ($health.ok -eq $true) { $ready = $true; break }
+              } catch {}
+              if ($p.HasExited) { throw "Packaged application exited early with code $($p.ExitCode)" }
+            }
+            if (!$ready) { throw 'Packaged application did not start its HTTP server on port 8000' }
+            $page = Invoke-WebRequest 'http://127.0.0.1:8000/' -TimeoutSec 5
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'سایا مبل') { throw 'Dashboard page did not load correctly' }
+            $login = Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/api/auth/login' -ContentType 'application/json' -Body '{"username":"admin","password":"1234"}' -SessionVariable session
+            if ($login.authenticated -ne $true) { throw 'Default admin login failed' }
+          } finally {
+            if ($p -and !$p.HasExited) { Stop-Process -Id $p.Id -Force }
+          }
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Create Windows installer
