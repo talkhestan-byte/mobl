@@ -155,9 +155,24 @@ class Handler(SimpleHTTPRequestHandler):
    values={k:obj[k] for k in TABLES[table] if k in obj}
    if not values: return self.send_json(400,{"error":"اطلاعاتی برای ویرایش ارسال نشده است"})
    with LOCK,connect() as c:
+    c.execute("BEGIN IMMEDIATE")
+    if table=="production" and "materials" in values:
+     old=c.execute("SELECT materials FROM production WHERE id=?",(ident,)).fetchone()
+     if old and old["materials"]:
+      for line in old["materials"].splitlines():
+       if line.strip():
+        iid,qty=line.replace(",",":").split(":")
+        c.execute("UPDATE inventory SET qty=qty+? WHERE id=?",(float(qty),int(iid)))
+     for line in str(values["materials"]).splitlines():
+      if line.strip():
+       iid,qty=line.replace(",",":").split(":"); iid=int(iid); qty=float(qty)
+       stock=c.execute("SELECT qty,name FROM inventory WHERE id=?",(iid,)).fetchone()
+       if qty<=0 or not stock or float(stock["qty"])<qty: raise ValueError("موجودی کالای انتخاب‌شده کافی نیست یا شناسه نامعتبر است")
+       c.execute("UPDATE inventory SET qty=qty-? WHERE id=?",(qty,iid))
     c.execute("UPDATE "+table+" SET "+",".join('"'+k+'"=?' for k in values)+" WHERE id=?",list(values.values())+[ident])
     row=c.execute("SELECT * FROM "+table+" WHERE id=?",(ident,)).fetchone()
     if not row: return self.send_json(404,{"error":"رکورد پیدا نشد"})
+    c.commit()
    return self.send_json(200,dict(row))
   except Exception as e: return self.send_json(400,{"error":str(e)})
  def do_DELETE(self):
@@ -166,7 +181,17 @@ class Handler(SimpleHTTPRequestHandler):
   if len(parts)!=3 or parts[0]!="api" or parts[1] not in TABLES: return self.send_json(404,{"error":"مسیر پیدا نشد"})
   try:
    ident=int(parts[2])
-   with LOCK,connect() as c: c.execute("DELETE FROM "+parts[1]+" WHERE id=?",(ident,))
+   with LOCK,connect() as c:
+    c.execute("BEGIN IMMEDIATE")
+    if parts[1]=="production":
+     old=c.execute("SELECT materials FROM production WHERE id=?",(ident,)).fetchone()
+     if old and old["materials"]:
+      for line in old["materials"].splitlines():
+       if line.strip():
+        iid,qty=line.replace(",",":").split(":")
+        c.execute("UPDATE inventory SET qty=qty+? WHERE id=?",(float(qty),int(iid)))
+    c.execute("DELETE FROM "+parts[1]+" WHERE id=?",(ident,))
+    c.commit()
    return self.send_json(200,{"ok":True})
   except Exception as e: return self.send_json(400,{"error":str(e)})
  def log_message(self,fmt,*args): print("%s - %s"%(self.address_string(),fmt%args))
